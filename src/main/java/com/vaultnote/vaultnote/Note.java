@@ -16,6 +16,10 @@ public class Note {
     private String content;
     private String owner;
 
+    private boolean processing = true;
+    private Integer wordCount;
+    private String tags;
+
     public Long getId() {
         return id;
     }
@@ -42,5 +46,29 @@ public class Note {
 
     public void setOwner(String owner) {
         this.owner = owner;
+    }
+
+    public boolean isProcessing() {
+        return processing;
+    }
+
+    public void setProcessing(boolean processing) {
+        this.processing = processing;
+    }
+
+    public Integer getWordCount() {
+        return wordCount;
+    }
+
+    public void setWordCount(Integer wordCount) {
+        this.wordCount = wordCount;
+    }
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags;
     }
 }
