@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 
 @RestController
 @RequestMapping("/notes")
@@ -19,11 +21,31 @@ public class NoteController {
     @Autowired
     private LRUCache<Long, Note> noteCache;
 
+    @Autowired
+    private NoteProcessor noteProcessor;
+
+    @Autowired
+    private ExecutorService noteProcessingExecutor;
+
     @PostMapping
     public Note createNote(@RequestBody Note note) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         note.setOwner(username);
-        return noteRepository.save(note);
+        note.setProcessing(true);
+        Note saved = noteRepository.save(note);
+
+        CompletableFuture.runAsync(() -> {
+            int wordCount = noteProcessor.countWords(saved.getContent());
+            String tags = noteProcessor.detectTags(saved.getContent());
+
+            saved.setWordCount(wordCount);
+            saved.setTags(tags);
+            saved.setProcessing(false);
+            noteRepository.save(saved);
+            noteCache.invalidate(saved.getId());
+        }, noteProcessingExecutor);
+
+        return saved;
     }
 
     @GetMapping
