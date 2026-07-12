@@ -1,5 +1,6 @@
 package com.vaultnote.vaultnote;
 
+import com.vaultnote.cache.LRUCache;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,6 +16,9 @@ public class NoteController {
     @Autowired
     private NoteRepository noteRepository;
 
+    @Autowired
+    private LRUCache<Long, Note> noteCache;
+
     @PostMapping
     public Note createNote(@RequestBody Note note) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -26,6 +30,31 @@ public class NoteController {
     public List<Note> getMyNotes() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         return noteRepository.findByOwner(username);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Note> getNote(@PathVariable Long id) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        Note cached = noteCache.get(id);
+        if (cached != null) {
+            if (!cached.getOwner().equals(username)) {
+                return ResponseEntity.status(403).build();
+            }
+            return ResponseEntity.ok(cached);
+        }
+
+        Optional<Note> note = noteRepository.findById(id);
+        if (note.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        if (!note.get().getOwner().equals(username)) {
+            return ResponseEntity.status(403).build();
+        }
+
+        noteCache.put(id, note.get());
+        return ResponseEntity.ok(note.get());
     }
 
     @PutMapping("/{id}")
@@ -46,6 +75,7 @@ public class NoteController {
         note.setTitle(updatedNote.getTitle());
         note.setContent(updatedNote.getContent());
         noteRepository.save(note);
+        noteCache.invalidate(id);
 
         return ResponseEntity.ok(note);
     }
@@ -64,6 +94,7 @@ public class NoteController {
         }
 
         noteRepository.deleteById(id);
+        noteCache.invalidate(id);
         return ResponseEntity.noContent().build();
     }
 }
